@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meal Finder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=DM+Mono:wght@400;500&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #0c0a07;
+      --surface:     #161411;
+      --surface-hi:  #201d18;
+      --accent:      #f0a500;
+      --accent-glow: rgba(240,165,0,0.18);
+      --text:        #ede8de;
+      --muted:       #8a8070;
+      --border:      #2a2620;
+      --green:       #4a8c5c;
+      --red:         #c45230;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Lato', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* subtle grain overlay */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+      opacity: 0.035;
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    /* ── HEADER ─────────────────────────────────── */
+    header {
+      padding: 3.5rem 2rem 3rem;
+      text-align: center;
+      border-bottom: 1px solid var(--border);
+      position: relative;
+      overflow: hidden;
+    }
+
+    header::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 80% 60% at 50% 0%, var(--accent-glow) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .eyebrow {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.65rem;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 0.9rem;
+    }
+
+    header h1 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(2.8rem, 7vw, 4.5rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1;
+      position: relative;
+    }
+
+    header h1 em {
+      font-style: italic;
+      font-weight: 400;
+      color: var(--accent);
+    }
+
+    header p {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.7rem;
+      letter-spacing: 0.15em;
+      color: var(--muted);
+      margin-top: 0.85rem;
+      text-transform: uppercase;
+    }
+
+    /* ── CONTROLS ────────────────────────────────── */
+    .controls {
+      max-width: 620px;
+      margin: 2.5rem auto 0;
+      padding: 0 1.5rem;
+      display: flex;
+      gap: 0.75rem;
+    }
+
+    .select-wrap {
+      flex: 1;
+      position: relative;
+    }
+
+    .select-wrap::after {
+      content: '▾';
+      position: absolute;
+      right: 1rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--accent);
+      pointer-events: none;
+    }
+
+    select {
+      width: 100%;
+      padding: 0.85rem 2.5rem 0.85rem 1.1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: 'Lato', sans-serif;
+      font-size: 0.95rem;
+      cursor: pointer;
+      appearance: none;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    select:focus  { border-color: var(--accent); }
+    select:disabled { opacity: 0.45; cursor: not-allowed; }
+    select option { background: #1f1c17; }
+
+    .gen-btn {
+      padding: 0.85rem 1.75rem;
+      background: var(--accent);
+      color: #0c0a07;
+      border: none;
+      border-radius: 6px;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.78rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.2s, box-shadow 0.2s, transform 0.1s;
+    }
+
+    .gen-btn:hover  { background: #ffb825; box-shadow: 0 0 24px rgba(240,165,0,0.35); }
+    .gen-btn:active { transform: scale(0.97); }
+    .gen-btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; box-shadow: none; }
+
+    /* ── STATUS ──────────────────────────────────── */
+    .status {
+      max-width: 620px;
+      margin: 1.4rem auto 0;
+      padding: 0 1.5rem;
+      text-align: center;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.75rem;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      min-height: 1.2rem;
+    }
+
+    .status.error { color: #e05a3a; }
+
+    .spinner {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.55s linear infinite;
+      vertical-align: middle;
+      margin-right: 0.45rem;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── MEAL CARD ───────────────────────────────── */
+    #mealContainer {
+      max-width: 960px;
+      margin: 2.5rem auto 5rem;
+      padding: 0 1.5rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      animation: fadeUp 0.45s cubic-bezier(0.22,1,0.36,1) both;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* hero */
+    .hero {
+      position: relative;
+      height: 440px;
+      overflow: hidden;
+      background: #0f0d0a;
+    }
+
+    .hero img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.7s cubic-bezier(0.22,1,0.36,1);
+    }
+
+    .card:hover .hero img { transform: scale(1.03); }
+
+    .hero-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        to bottom,
+        rgba(0,0,0,0.18) 0%,
+        transparent 28%,
+        transparent 42%,
+        rgba(0,0,0,0.65) 72%,
+        rgba(8,6,3,0.95) 100%
+      );
+    }
+
+    .hero-top {
+      position: absolute;
+      top: 1.1rem;
+      left: 1.1rem;
+      right: 1.1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+
+    .hero-badges { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+
+    .badge {
+      padding: 0.28rem 0.7rem;
+      border-radius: 4px;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.67rem;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      backdrop-filter: blur(10px);
+    }
+
+    .badge-cat  { background: rgba(240,165,0,0.88); color: #0c0a07; }
+    .badge-area {
+      background: rgba(255,255,255,0.13);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.22);
+    }
+
+    .shuffle-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.1);
+      backdrop-filter: blur(10px);
+      color: #fff;
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.2s, color 0.2s, transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
+    }
+
+    .shuffle-btn:hover {
+      background: var(--accent);
+      color: #0c0a07;
+      border-color: transparent;
+      transform: rotate(180deg);
+    }
+
+    .shuffle-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    .hero-bottom {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 1.5rem 2rem;
+    }
+
+    .meal-name {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(1.9rem, 4.5vw, 3rem);
+      font-weight: 700;
+      color: #fff;
+      line-height: 1.08;
+      letter-spacing: -0.025em;
+      text-shadow: 0 2px 12px rgba(0,0,0,0.4);
+    }
+
+    /* tags row */
+    .tags-row {
+      padding: 0.85rem 2rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tag {
+      padding: 0.22rem 0.6rem;
+      border-radius: 3px;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.65rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: var(--surface-hi);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    /* body grid */
+    .body-grid {
+      display: grid;
+      grid-template-columns: 270px 1fr;
+    }
+
+    /* ingredients */
+    .panel-ingredients {
+      padding: 1.75rem 1.5rem 1.75rem 2rem;
+      border-right: 1px solid var(--border);
+    }
+
+    .panel-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.6rem;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 1.25rem;
+    }
+
+    .ing-list { list-style: none; }
+
+    .ing-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.6rem;
+      padding: 0.48rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.87rem;
+    }
+
+    .ing-list li:last-child { border-bottom: none; }
+
+    .ing-name    { color: var(--text); }
+    .ing-measure {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--accent);
+      white-space: nowrap;
+      text-align: right;
+    }
+
+    /* instructions */
+    .panel-instructions {
+      padding: 1.75rem 2rem;
+    }
+
+    .steps { list-style: none; counter-reset: step; }
+
+    .steps li {
+      counter-increment: step;
+      display: grid;
+      grid-template-columns: 1.75rem 1fr;
+      gap: 0.75rem;
+      margin-bottom: 1.3rem;
+      font-size: 0.88rem;
+      line-height: 1.7;
+      color: #c4bdb0;
+    }
+
+    .steps li::before {
+      content: counter(step);
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--accent);
+      line-height: 1.7;
+      text-align: right;
+    }
+
+    /* links */
+    .links-row {
+      padding: 1.1rem 2rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+
+    .lnk {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.5rem 1rem;
+      border-radius: 5px;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.7rem;
+      font-weight: 500;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      text-decoration: none;
+      border: 1px solid;
+      transition: opacity 0.18s, transform 0.15s;
+    }
+
+    .lnk:hover { opacity: 0.75; transform: translateY(-1px); }
+
+    .lnk-yt  { color: #e85d42; border-color: rgba(232,93,66,0.3); background: rgba(232,93,66,0.07); }
+    .lnk-src { color: var(--green); border-color: rgba(74,140,92,0.3); background: rgba(74,140,92,0.07); }
+
+    /* responsive */
+    @media (max-width: 700px) {
+      header { padding: 2rem 1.25rem 1.5rem; }
+      .hero { height: 260px; }
+      .body-grid { grid-template-columns: 1fr; }
+      .panel-ingredients {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        padding: 1.25rem 1.25rem;
+      }
+      .panel-instructions { padding: 1.25rem 1.25rem; }
+      .tags-row { padding: 0.7rem 1.25rem; }
+      .links-row { padding: 0.85rem 1.25rem; }
+      .hero-bottom { padding: 1rem 1.25rem; }
+      .meal-name { font-size: 1.65rem; }
+      #mealContainer { margin-bottom: 3rem; }
+    }
+
+    @media (max-width: 480px) {
+      .controls { flex-direction: column; }
+      .gen-btn { width: 100%; text-align: center; }
+      .hero { height: 220px; }
+      .meal-name { font-size: 1.4rem; }
+      .steps li { font-size: 0.84rem; }
+      .ing-list li { font-size: 0.84rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">TheMealDB</div>
+  <h1>Meal <em>Finder</em></h1>
+  <p>Select a category — discover a random recipe</p>
+</header>
+
+<div class="controls">
+  <div class="select-wrap">
+    <select id="catSelect">
+      <option value="">Select a category…</option>
+      <option value="Entrée">Entrée</option>
+      <option value="Appetizer">Appetizer</option>
+      <option value="Breakfast">Breakfast</option>
+      <option value="Dessert">Dessert</option>
+      <option value="Other">Other</option>
+    </select>
+  </div>
+  <button class="gen-btn" id="genBtn" onclick="generate()">Generate</button>
+</div>
+
+<div id="status" class="status"></div>
+<div id="mealContainer"></div>
+
+<script>
+  const BASE = 'https://www.themealdb.com/api/json/v1/1';
+  let poolMeals = [];
+  let currentCat  = '';
+
+  // ── helpers ──────────────────────────────────────────────────────────
+  function esc(v) {
+    return String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function setStatus(html, isError = false) {
+    const el = document.getElementById('status');
+    el.innerHTML = html;
+    el.className = 'status' + (isError ? ' error' : '');
+  }
+
+  function setLoading(on) {
+    document.getElementById('genBtn').disabled = on;
+    const s = document.querySelector('.shuffle-btn');
+    if (s) s.disabled = on;
+  }
+
+  function parseSteps(raw) {
+    const text = raw.replace(/\r\n/g, '\n').trim();
+
+    // numbered steps like "1. " or "1) " at start of line
+    const byNum = text.split(/\n(?=\d+[\.\)]\s)/);
+    if (byNum.length > 2) {
+      return byNum
+        .map(s => s.replace(/^\d+[\.\)]\s*/, '').trim())
+        .filter(s => s.length > 8);
+    }
+
+    // double newlines (most common in MealDB)
+    const byPara = text.split(/\n{2,}/).filter(s => s.trim().length > 8);
+    if (byPara.length > 1) return byPara.map(s => s.replace(/\n/g, ' ').trim());
+
+    // single newlines
+    const byLine = text.split(/\n+/).filter(s => s.trim().length > 8);
+    if (byLine.length > 1) return byLine;
+
+    return [text];
+  }
+
+  // ── category groups ───────────────────────────────────────────────────
+  const GROUPS = {
+    'Entrée':    ['Beef', 'Chicken', 'Lamb', 'Pork', 'Seafood', 'Pasta', 'Goat'],
+    'Appetizer': ['Starter', 'Side'],
+    'Breakfast': ['Breakfast'],
+    'Dessert':   ['Dessert'],
+    'Other':     ['Miscellaneous', 'Vegan', 'Vegetarian'],
+  };
+
+  // ── generate ──────────────────────────────────────────────────────────
+  async function generate() {
+    const group = document.getElementById('catSelect').value;
+    if (!group) { setStatus('Select a category first.'); return; }
+
+    setStatus('<span class="spinner"></span>Fetching meals…');
+    setLoading(true);
+
+    try {
+      // Only re-fetch the pool when the group changes
+      if (group !== currentCat) {
+        const cats    = GROUPS[group] || [];
+        const results = await Promise.all(
+          cats.map(c =>
+            fetch(`${BASE}/filter.php?c=${encodeURIComponent(c)}`).then(r => r.json())
+          )
+        );
+        poolMeals  = results.flatMap(r => r.meals || []);
+        currentCat = group;
+      }
+
+      if (!poolMeals.length) {
+        setStatus('No meals found.', true);
+        return;
+      }
+
+      await pickAndRender();
+    } catch (e) {
+      setStatus('Something went wrong — try again.', true);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // ── shuffle ───────────────────────────────────────────────────────────
+  async function shuffle() {
+    setStatus('<span class="spinner"></span>Shuffling…');
+    setLoading(true);
+    try {
+      await pickAndRender();
+    } catch {
+      setStatus('Failed to load meal. Try again.', true);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // ── pick random from pool, fetch full details ─────────────────────────
+  async function pickAndRender() {
+    const pick = poolMeals[Math.floor(Math.random() * poolMeals.length)];
+    const res  = await fetch(`${BASE}/lookup.php?i=${pick.idMeal}`);
+    const data = await res.json();
+    renderMeal(data.meals[0]);
+    setStatus('');
+  }
+
+  // ── render ────────────────────────────────────────────────────────────
+  function renderMeal(m) {
+    // Ingredients + measures (up to 20 slots)
+    const ings = [];
+    for (let i = 1; i <= 20; i++) {
+      const name    = (m[`strIngredient${i}`] || '').trim();
+      const measure = (m[`strMeasure${i}`]    || '').trim();
+      if (name) ings.push({ name, measure });
+    }
+
+    const tags  = m.strTags
+      ? m.strTags.split(',').map(t => t.trim()).filter(Boolean)
+      : [];
+
+    const steps = parseSteps(m.strInstructions || '');
+
+    const tagsHtml = tags.length
+      ? `<div class="tags-row">${tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>`
+      : '';
+
+    const linksHtml = (m.strYoutube || m.strSource) ? `
+      <div class="links-row">
+        ${m.strYoutube ? `<a href="${esc(m.strYoutube)}" target="_blank" rel="noopener" class="lnk lnk-yt">▶ YouTube</a>` : ''}
+        ${m.strSource  ? `<a href="${esc(m.strSource)}"  target="_blank" rel="noopener" class="lnk lnk-src">↗ Source Recipe</a>` : ''}
+      </div>
+    ` : '';
+
+    document.getElementById('mealContainer').innerHTML = `
+      <div class="card">
+        <div class="hero">
+          <img src="${esc(m.strMealThumb)}" alt="${esc(m.strMeal)}" loading="lazy">
+          <div class="hero-overlay"></div>
+          <div class="hero-top">
+            <div class="hero-badges">
+              ${m.strCategory ? `<span class="badge badge-cat">${esc(m.strCategory)}</span>` : ''}
+              ${m.strArea     ? `<span class="badge badge-area">${esc(m.strArea)}</span>`     : ''}
+            </div>
+            <button class="shuffle-btn" onclick="shuffle()" title="Shuffle">&#x21BB;</button>
+          </div>
+          <div class="hero-bottom">
+            <h2 class="meal-name">${esc(m.strMeal)}</h2>
+          </div>
+        </div>
+        ${tagsHtml}
+        <div class="body-grid">
+          <div class="panel-ingredients">
+            <div class="panel-label">Ingredients</div>
+            <ul class="ing-list">
+              ${ings.map(i => `
+                <li>
+                  <span class="ing-name">${esc(i.name)}</span>
+                  <span class="ing-measure">${esc(i.measure)}</span>
+                </li>
+              `).join('')}
+            </ul>
+          </div>
+          <div class="panel-instructions">
+            <div class="panel-label">Method</div>
+            <ol class="steps">
+              ${steps.map(s => `<li><span>${esc(s)}</span></li>`).join('')}
+            </ol>
+          </div>
+        </div>
+        ${linksHtml}
+      </div>
+    `;
+  }
+
+
+</script>
+</body>
+</html>
